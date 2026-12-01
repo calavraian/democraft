@@ -32,7 +32,17 @@ Before rendering all 30fps frames, inspect stills at:
 
 Verify: zero clipped text, high WCAG contrast (`>= 4.5:1` for body/captions), zero overlapping layers, and consistent aspect ratio on logos/screenshots.
 
-## 4. Security, Privacy & Factual Grounding
+## 4. Visual Craft Laws
+Apply these six optical & motion laws across every `promo` and `tutorial` composition (`assets/templates/fx.js`):
+
+1. **CSS `zoom` Anti-Blur (`PageCam`):** Never magnify Retina app captures with `transform: scale(>1.15)` (Chromium softens pre-rasterized bitmaps). Always zoom via `DemoCraftFX.applyPageCam()` / `pageCamStyles()` using CSS `zoom` + `translate(${vw/(2*zoom)-cx}px, ${vh/(2*zoom)-cy}px)` + `perspective(${persp*zoom}px)` for razor-sharp output across `16:9`, `9:16`, and `1:1`.
+2. **Restrained Light & Sheen (`<= 2` per Film):** Limit rounded-clipped light sweeps (`sheenStyle`) and specular reflections to **at most 2 hero moments per film**, strictly clipped inside an `overflow: hidden` rounded container (`border-radius`).
+3. **Perspective Discipline:** Keep dense **tables, lists, code editors, and forms straight-on** (`rotateX: 0, rotateY: 0`, optional edge `dofBandStyle`). Reserve 2.5D side angles (`|rotateY| <= 14deg`, `|rotateX| <= 8deg`) for hero cards and device reveals.
+4. **Post-Perspective Typography Floor:** Measure rendered size *after* 3D tilt/zoom—primary headlines MUST render at **`>= 56px`** and secondary callouts/subcopy at **`>= 32px`** effective pixel height on `1080p`.
+5. **Lamp Spotlight Dimming Bounds:** Prefer borderless lamp focus (`featheredCardMaskSvg`, `lampLightPoolStyle`, `lampTheaterOverlay`) over flat rectangles, keeping outer dimming within **`0.80–0.94`** on dark scenes (`rgba(14,12,10)` multiply) and **`0.28–0.44`** on light UIs (`rgba(70,56,38)` warm-grey).
+6. **Full-Screen Impact Budget (`<= 3` Beat Hits):** Cap full-screen impacts (`flashCutStyle`, whip-pan `whipBrakeOffset` + `speedBlurFilterSvg`, theater lamp strike-ups) to **at most 3 per film** so accents feel deliberate.
+
+## 5. Security, Privacy & Factual Grounding
 - **Forbidden Files (Never Read):** `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`, service-account JSONs, `secrets/`, `credentials/`, `.git/`, `dist/`, `.next/`, `node_modules/`.
 - **Zero PII / Real User Data:** Never display real customer names, emails, phone numbers, payments, or database rows. Replace with obviously fictional, culturally realistic stand-ins.
 - **Factual Grounding:** Product names, features, roles, and numbers shown on screen MUST exist in the project source/docs. Creative hooks and connective framing may be authored; fabricated claims or fake metrics are strictly forbidden.

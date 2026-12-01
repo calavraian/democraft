@@ -33,8 +33,11 @@ python3 <skill-dir>/scripts/capture_flow.py <output-dir>/work/flow.json \
 ```
 
 ## Using `captures.json`, `record_scroll` & `record_drag` Inside a Composition
-- Display static captures as `<img src="assets/captures/01_dashboard.png">` (or blit preloaded images onto a `<canvas>`) inside CSS 3D device frames, and overlay a highlight ring positioned directly via `highlight.bounds_norm` (`left: x*100%`, `top: y*100%`, `width: w*100%`, `height: h*100%`).
-- **Coherent Highlight Styling (Zero Rainbow, Guaranteed Contrast):**
-  - `capture_flow.py` harvests the app's own native colors (`highlight_theme.scene_palette`) and selects **one single native scene color** (`highlight_theme.recommended_hex`) that maximizes worst-case contrast across every clicked/highlighted button in the flow.
-  - Always give the highlight box **generous breathing room (`+8px`)**, a **crisp white inner separator ring** (`box-shadow: inset 0 0 0 3px #FFFFFF`), the single recycled `recommended_hex` outer ring, and a **subtle Spotlight Scrim** (`box-shadow: 0 0 0 9999px rgba(24, 24, 27, 0.24)`) that fades out once the click completes.
+- Display static captures as `<img src="assets/captures/01_dashboard.png">` (or blit preloaded images onto a `<canvas>`) inside CSS 3D device frames or sharp `DemoCraftFX.applyPageCam(...)` viewports, and key every highlight directly from `highlight.bounds_norm` (`[x, y, w, h]`) and `highlight.center_norm` (`[cx, cy]`).
+- **Recommended Default — Lamp Spotlight (`assets/templates/fx.js`, Zero Hard Boxes):**
+  - **Cards, Panels & Multi-Control Regions (Default):** Render `DemoCraftFX.featheredCardMaskSvg({ boundsNorm: highlight.bounds_norm, ... })` so dual-blur SVG masking punches out the target card crisp edge-to-edge with organic shadow falloff and zero hard rectangular border.
+  - **Light UIs:** Layer `DemoCraftFX.lampLightPoolStyle({ xPct: cx * 100, yPct: cy * 100, dimOpacity: 0.36 })` (`0.28–0.44` warm-grey dimming) so light interfaces stay airy and natural instead of muddy black.
+  - **Dark / Dramatic Reveals:** Layer `DemoCraftFX.lampTheaterOverlay({ xPct: cx * 100, yPct: cy * 100, dimOpacity: 0.88, flickerP })` (`0.80–0.94` multiply dim + lock-fade tungsten `soft-light` glow + blurred volumetric beam cone).
+- **Optional — Tiny Toolbar Icons & Micro-Buttons (`reticleBracketsSvg` or Dual-Ring):**
+  - For small icons or compact controls where a full card cutout feels oversized, use `DemoCraftFX.reticleBracketsSvg({ boundsNorm, color: highlight_theme.recommended_hex })` or a dual-ring spotlight keyed to `highlight_theme.recommended_hex` (harvested from `highlight_theme.scene_palette` for guaranteed worst-case contrast): `+8px` breathing room, crisp `#FFFFFF` inner separator (`inset 0 0 0 3px #FFFFFF`), single recycled `recommended_hex` outer ring, and subtle fade-out scrim once the click completes.
 - Play `record_scroll` and `record_drag` sequences deterministically inside `window.__DEMOCRAFT_SEEK__(t)` by mapping local scene time `lt` to `frameIdx = Math.min(frames - 1, Math.floor(lt * fps))` and reading `pointer_frames[frameIdx]` (`cx`, `cy`) to sync a non-blocking cursor and dashed trajectory overlay.

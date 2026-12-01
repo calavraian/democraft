@@ -57,8 +57,8 @@ Write all outputs into `<output-dir>` with intermediates in `<output-dir>/work/`
 3. *(Audio-First — Optional Voice, Music & SFX)* Follow `references/audio-and-voice.md`: generate voiceover (`voice_router.py [--env-file <path>]`, aligning scene cuts to `audio_duration_seconds`), then mix directly with `audio_mixer.py --music-mood <mood>` (or BYO `--music`) + `--sfx-cues` (CC0 references or inline `synth:<preset>[:dur]` — zero duplicate WAV clutter in `work/`).
 
 ### Step 3: Compose & Visually Audit Stills
-1. Build `<output-dir>/work/composition/index.html` following `references/composition-contract.md` (starter at `assets/templates/starter.html`):
-   - Implement `window.__DEMOCRAFT_SEEK__(t)` for pure deterministic motion (HTML/CSS 3D cards + Canvas background + brand tokens).
+1. Build `<output-dir>/work/composition/index.html` following `references/composition-contract.md` and the Visual Craft Laws in `references/editorial-laws.md` (starter at `assets/templates/starter.html`):
+   - Implement `window.__DEMOCRAFT_SEEK__(t)` for pure deterministic motion using `assets/templates/fx.js` (`DemoCraftFX`: CSS `zoom` anti-blur `PageCam`, Lamp Spotlight / feathered `bounds_norm` SVG cutouts, studio surface polish, `SpeedBlur`, kinetic typography & transitions) alongside `assets/templates/backgrounds.js`.
    - Keep headlines, UI focus, and the **Caption Bar** strictly inside safe zones (`vertical`: `y: 250–1536`, right `140px` clear on lower half; `landscape`: 5% outer margin).
 2. Capture QA stills at scene holds + transition boundaries (with `--safe-zone-overlay`):
    ```bash
@@ -86,8 +86,8 @@ Write all outputs into `<output-dir>` with intermediates in `<output-dir>/work/`
 3. Write `<output-dir>/share-copy.txt` (1–3 grounded sentences), report deliverables, and ask if the user wants to keep the compact editable `work/` (~5–8 MB) or remove it completely.
 
 ## References
-- `references/editorial-laws.md` — `promo` vs `tutorial` duration/grace rules, safe zones, grounding, security.
+- `references/editorial-laws.md` — `promo` vs `tutorial` duration/grace rules, Visual Craft Laws, safe zones, grounding, security.
 - `references/tones-and-captions.md` — Tone presets, minimal `storyboard.json` schema, Caption Bar.
-- `references/composition-contract.md` — Deterministic `window.__DEMOCRAFT_SEEK__(t)` & 5 selectable 3D Canvas backgrounds.
-- `references/web-capture.md` — Declarative live capture (`flow.json`), normalized cues, `record_scroll`, and selective `record_drag`.
+- `references/composition-contract.md` — Deterministic `window.__DEMOCRAFT_SEEK__(t)`, `assets/templates/fx.js` FX Studio API, and 5 selectable 3D Canvas backgrounds.
+- `references/web-capture.md` — Declarative live capture (`flow.json`), Lamp Spotlight highlights over `bounds_norm`, `record_scroll`, and selective `record_drag`.
 - `references/audio-and-voice.md` — Multi-mood music, CC0/DSP SFX, multi-provider VoiceRouter, safe `.env` setup, and 3-layer auto-ducking mix.
