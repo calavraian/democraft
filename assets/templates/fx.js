@@ -21,6 +21,7 @@
   const ell = (rx, ry, x, y, s) => `radial-gradient(ellipse ${f(rx)}px ${f(ry)}px at ${f(x)}% ${f(y)}%, ${s})`;
   const blurF = (id, p, sd) => `<filter id="${id}" x="-${p}%" y="-${p}%" width="${100+2*p}%" height="${100+2*p}%"><feGaussianBlur stdDeviation="${sd}"/></filter>`;
   const NS = 'xmlns="http://www.w3.org/2000/svg"';
+  const svgUri = (s) => "data:image/svg+xml;utf8," + encodeURIComponent(s);
   const svgEl = (w, h, body, attr = 'width="100%" height="100%" preserveAspectRatio="none" style="position:absolute;inset:0;pointer-events:none;"') =>
     `<svg ${NS} viewBox="0 0 ${f(w,0)} ${f(h,0)}" ${attr}>${body}</svg>`;
   const pathEl = (d, c, sw, op, ex = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f(sw)}" stroke-linecap="round" opacity="${op}"${ex}/>`;
@@ -103,13 +104,13 @@
     const gain = fp >= 1 ? 1 : clamp(.76 + .24*fp + M.sin(fp*41)*.14*(1-fp), .55, 1.05);
     const dim = clamp(g(o.dimOpacity, .88, 0, .98)*gain, 0, .98);
     const tx = x + M.tan((ang*PI)/180)*y, bh = clamp((rx/1920)*115, 10, 38), by = clamp(y + 14, y, 102);
+    const bSvg = `<svg ${NS} viewBox="0 0 100 100" preserveAspectRatio="none"><defs>${blurF("b",30,3.4)}<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe8bc" stop-opacity="0.92"/><stop offset="55%" stop-color="#ffe8bc" stop-opacity="0.34"/><stop offset="92%" stop-color="#ffe8bc" stop-opacity="0"/></linearGradient></defs><polygon points="${f(tx-4.5)},-4 ${f(tx+4.5)},-4 ${f(x+bh)},${f(by)} ${f(x-bh)},${f(by)}" fill="url(#g)" filter="url(#b)"/></svg>`;
     return {
       dimStyle: bm("multiply", { background: ell(rx, ry, x, y, stops("14,12,10", dim, [[0,0],[32,.04],[52,.18],[70,.48],[86,.82],[100,1]])) }),
       glowStyle: bm("soft-light", { opacity: f3(clamp((1-fp)*.55*gain, 0, .65)), background: ell(rx*.9, ry*.9, x, y, stops("255,214,148", .95, [[0,1],[52,.44],[100,0]])) }),
       beamStyle: bm("screen", {
-        filter: "blur(24px)", opacity: f3(clamp(g(o.beamOpacity, .24, 0, .75)*gain, 0, .85)),
-        clipPath: `polygon(${f(tx-4.5)}% -4%, ${f(tx+4.5)}% -4%, ${f(x+bh)}% ${f(by)}%, ${f(x-bh)}% ${f(by)}%)`,
-        background: `linear-gradient(${f(180+ang)}deg, ${stops("255,232,188", .92, [[0,1],[58,.39],[100,0]])})`,
+        opacity: f3(clamp(g(o.beamOpacity, .24, 0, .75)*gain, 0, .85)),
+        backgroundImage: `url("${svgUri(bSvg)}")`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat",
       }),
       flickerGain: +f(gain, 4),
     };
@@ -117,7 +118,7 @@
   fx.featheredCardMaskSvg = (o = {}) => {
     const id = sId(o.id, "dc-card-mask"), pad = g(o.padPx, 8, 0), [W, H, rx, ry, rw, rh] = normBox(o, pad);
     const box = `x="${f(rx)}" y="${f(ry)}" width="${f(rw)}" height="${f(rh)}" rx="${f(g(o.radiusPx,18,0))}"`;
-    const rc = (a) => `<rect ${box} ${a}/>`, wh = `width="${f(W,0)}" height="${f(H,0)}"`;
+    const rc = (a) => `<rect ${box} ${a}/>`, wh = `x="0" y="0" width="${f(W,0)}" height="${f(H,0)}"`;
     const halo = o.spillHex ? rc(`fill="none" stroke="${sCol(o.spillHex,"")}" stroke-width="${f(mx(4,pad*1.4))}" stroke-opacity="0.22" filter="url(#${id}-spill)"`) : "";
     return svgEl(W, H, `<defs>${blurF(`${id}-spill`,30,f(g(o.spillSigma,44,2)))}${blurF(`${id}-tight`,15,f(g(o.tightSigma,5,.5)))}<mask id="${id}-mask" maskUnits="userSpaceOnUse" ${wh}><rect ${wh} fill="#fff"/>${rc(`fill="#000" fill-opacity="0.48" filter="url(#${id}-spill)"`)}${rc(`fill="#000" filter="url(#${id}-tight)"`)}</mask></defs><rect ${wh} fill="${sCol(o.dimColor,"#0e0c0a")}" fill-opacity="${f3(g(o.dimOpacity,.84,0,1))}" mask="url(#${id}-mask)"/>${halo}`);
   };
@@ -144,7 +145,7 @@
   const SEEDS = [11, 29, 47, 67, 89, 113], GCACHE = [];
   const grainDataUri = (fx.grainDataUri = (idx) => {
     const i = ((fl(n(idx)) % 6) + 6) % 6;
-    if (!GCACHE[i]) GCACHE[i] = "data:image/svg+xml;utf8," + encodeURIComponent(`<svg ${NS} width="160" height="160"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" seed="${SEEDS[i]}" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>`);
+    if (!GCACHE[i]) GCACHE[i] = svgUri(`<svg ${NS} width="160" height="160"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" seed="${SEEDS[i]}" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>`);
     return GCACHE[i];
   });
   fx.grainStyle = (t, o = {}) => {

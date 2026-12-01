@@ -328,16 +328,91 @@ def test_lamp_light_pool_and_theater_overlay() -> None:
     assert "radial-gradient(" in settled["dimStyle"]["background"]
     assert settled["glowStyle"]["mixBlendMode"] == "soft-light"
     assert float(settled["glowStyle"]["opacity"]) == 0.0
-    assert settled["beamStyle"]["mixBlendMode"] == "screen"
-    assert settled["beamStyle"]["filter"] == "blur(24px)"
-    assert settled["beamStyle"]["clipPath"].startswith("polygon(")
-    assert "linear-gradient(" in settled["beamStyle"]["background"]
+
+    beam = settled["beamStyle"]
+    assert beam["mixBlendMode"] == "screen"
+    assert beam["backgroundSize"] == "100% 100%"
+    assert beam["backgroundRepeat"] == "no-repeat"
+    assert beam["backgroundImage"].startswith('url("data:image/svg+xml;utf8,')
+    assert "filter" not in beam
+    assert "clipPath" not in beam
+    assert "background" not in beam
     assert settled["flickerGain"] == pytest.approx(1.0)
 
     flickering = res["flickering"]
     assert 0.55 <= flickering["flickerGain"] <= 1.05
     assert float(flickering["glowStyle"]["opacity"]) > 0.0
     assert flickering == res["flickeringRepeat"]
+
+
+def test_lamp_theater_beam_uses_soft_svg_blur_without_css_filter_clip_clash() -> None:
+    # Arrange: regression test for Chromium CSS filter-before-clip-path hard-edge bug
+    script = """
+    return fx.lampTheaterOverlay({
+      xPct: 58, yPct: 52, rxPx: 320, ryPx: 220, flickerP: 1, beamAngleDeg: -16, beamOpacity: 0.3,
+    }).beamStyle;
+    """
+
+    # Act
+    beam = _run_node_fx(script)
+    match = re.fullmatch(r'url\("data:image/svg\+xml;utf8,(.+)"\)', beam["backgroundImage"])
+
+    # Assert: single-div beamStyle uses blurred inline SVG backgroundImage without CSS filter/clipPath
+    assert "filter" not in beam, "CSS filter must not be set alongside clipPath on beamStyle"
+    assert "clipPath" not in beam, "CSS clipPath must not clip a blurred beam into hard edges"
+    assert "background" not in beam
+    assert beam["mixBlendMode"] == "screen"
+    assert beam["backgroundSize"] == "100% 100%"
+    assert beam["backgroundRepeat"] == "no-repeat"
+    assert float(beam["opacity"]) == pytest.approx(0.3)
+    assert match is not None
+
+    decoded_svg = urllib.parse.unquote(match.group(1))
+    svg_root = ET.fromstring(decoded_svg)
+    assert _svg_local_tag(svg_root) == "svg"
+    assert svg_root.attrib["viewBox"] == "0 0 100 100"
+    assert svg_root.attrib["preserveAspectRatio"] == "none"
+
+    tags = {_svg_local_tag(el) for el in svg_root.iter()}
+    assert {"defs", "filter", "feGaussianBlur", "linearGradient", "stop", "polygon"}.issubset(tags)
+    blur_el = next(el for el in svg_root.iter() if _svg_local_tag(el) == "feGaussianBlur")
+    assert float(blur_el.attrib["stdDeviation"]) > 0
+    poly_el = next(el for el in svg_root.iter() if _svg_local_tag(el) == "polygon")
+    assert poly_el.attrib.get("filter") == "url(#b)"
+    assert poly_el.attrib.get("fill") == "url(#g)"
+    assert len(poly_el.attrib["points"].split()) == 4
+    stops = [el for el in svg_root.iter() if _svg_local_tag(el) == "stop"]
+    assert float(stops[-1].attrib["stop-opacity"]) == 0.0
+
+
+def test_feathered_card_mask_explicitly_anchors_mask_and_rects_at_origin() -> None:
+    # Arrange: regression test for SVG <mask> default x="-10%" y="-10%" right/bottom 10% clip bug
+    script = """
+    return fx.featheredCardMaskSvg({
+      id: "full-frame",
+      width: 1920,
+      height: 1080,
+      boundsNorm: { x: 0.2, y: 0.25, w: 0.5, h: 0.4 },
+    });
+    """
+
+    # Act
+    svg = _run_node_fx(script)
+    root = ET.fromstring(svg)
+    mask_el = next(el for el in root.iter() if _svg_local_tag(el) == "mask")
+    mask_bg_rect = next(el for el in mask_el if _svg_local_tag(el) == "rect")
+    dim_rect = next(
+        el for el in root if _svg_local_tag(el) == "rect" and el.attrib.get("mask") == "url(#full-frame-mask)"
+    )
+
+    # Assert: mask and both full-viewport rects explicitly anchor at x="0" y="0" covering 1920x1080
+    assert mask_el.attrib["maskUnits"] == "userSpaceOnUse"
+    assert (mask_el.attrib.get("x"), mask_el.attrib.get("y")) == ("0", "0")
+    assert (mask_el.attrib.get("width"), mask_el.attrib.get("height")) == ("1920", "1080")
+    assert (mask_bg_rect.attrib.get("x"), mask_bg_rect.attrib.get("y")) == ("0", "0")
+    assert (mask_bg_rect.attrib.get("width"), mask_bg_rect.attrib.get("height")) == ("1920", "1080")
+    assert (dim_rect.attrib.get("x"), dim_rect.attrib.get("y")) == ("0", "0")
+    assert (dim_rect.attrib.get("width"), dim_rect.attrib.get("height")) == ("1920", "1080")
 
 
 def test_feathered_card_mask_svg_bounds_forms_and_xss_sanitization() -> None:
