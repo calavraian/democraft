@@ -34,10 +34,38 @@ python3 <skill-dir>/scripts/capture_flow.py <output-dir>/work/flow.json \
 
 ## Using `captures.json`, `record_scroll` & `record_drag` Inside a Composition
 - Display static captures as `<img src="assets/captures/01_dashboard.png">` (or blit preloaded images onto a `<canvas>`) inside CSS 3D device frames or sharp `DemoCraftFX.applyPageCam(...)` viewports, and key every highlight directly from `highlight.bounds_norm` (`[x, y, w, h]`) and `highlight.center_norm` (`[cx, cy]`).
-- **Recommended Default — Lamp Spotlight (`assets/templates/fx.js`, Zero Hard Boxes):**
-  - **Cards, Panels & Multi-Control Regions (Default):** Render `DemoCraftFX.featheredCardMaskSvg({ boundsNorm: highlight.bounds_norm, ... })` so dual-blur SVG masking punches out the target card crisp edge-to-edge with organic shadow falloff and zero hard rectangular border.
-  - **Light UIs:** Layer `DemoCraftFX.lampLightPoolStyle({ xPct: cx * 100, yPct: cy * 100, dimOpacity: 0.36 })` (`0.28–0.44` warm-grey dimming) so light interfaces stay airy and natural instead of muddy black.
-  - **Dark / Dramatic Reveals:** Layer `DemoCraftFX.lampTheaterOverlay({ xPct: cx * 100, yPct: cy * 100, dimOpacity: 0.88, flickerP })` (`0.80–0.94` multiply dim + lock-fade tungsten `soft-light` glow + blurred volumetric beam cone).
+- **Recommended Default — Auto-Sized `DemoCraftFX.lampFocus(...)` (`assets/templates/fx.js`, Zero Hard Boxes):**
+  - Pass `boundsNorm: highlight.bounds_norm` directly to `DemoCraftFX.lampFocus({ boundsNorm, width, height, shape, mode, tightness, focusP })` so the spotlight auto-sizes from exact element pixel bounds and smoothly closes its iris (`focusP: 0 → 1` via `EASE.out` from `2.25×` wide to target size):
+    - `shape: "ellipse"` *(default)* — ideal for buttons, pills, tabs, and inputs (`kind: "css"`, exact `rxPx`/`ryPx`).
+    - `shape: "circle"` — ideal for square badges, avatars, and icon buttons (`kind: "css"`, `rxPx === ryPx`).
+    - `shape: "rounded-rect"` — ideal for cards, modals, and multi-control panels (`kind: "svg"` via `featheredCardMaskSvg` anchored at `x="0" y="0"` with dynamically iris-scaled `padPx`/`tightSigma`/`spillSigma`, `#463826` @ `0.42` in `light` mode or `#0e0c0a` @ `0.86` + volumetric `beamStyle` in `theater` mode).
+  - Control focus framing with `tightness` (`0..1`, default `0.65`; `1.0` laser-tight around a single button, `0.0` airy surrounding context) and lighting with `mode: "light"` *(airy warm-grey dim for light UIs)* or `mode: "theater"` *(dramatic dark `multiply` dim + lock-fade tungsten glow + blurred volumetric `beamStyle`)*.
+  - Lower-level primitives (`featheredCardMaskSvg`, `lampLightPoolStyle`, `lampTheaterOverlay`) remain available when manual pixel radii or custom SVG layers are needed.
 - **Optional — Tiny Toolbar Icons & Micro-Buttons (`reticleBracketsSvg` or Dual-Ring):**
   - For small icons or compact controls where a full card cutout feels oversized, use `DemoCraftFX.reticleBracketsSvg({ boundsNorm, color: highlight_theme.recommended_hex })` or a dual-ring spotlight keyed to `highlight_theme.recommended_hex` (harvested from `highlight_theme.scene_palette` for guaranteed worst-case contrast): `+8px` breathing room, crisp `#FFFFFF` inner separator (`inset 0 0 0 3px #FFFFFF`), single recycled `recommended_hex` outer ring, and subtle fade-out scrim once the click completes.
 - Play `record_scroll` and `record_drag` sequences deterministically inside `window.__DEMOCRAFT_SEEK__(t)` by mapping local scene time `lt` to `frameIdx = Math.min(frames - 1, Math.floor(lt * fps))` and reading `pointer_frames[frameIdx]` (`cx`, `cy`) to sync a non-blocking cursor and dashed trajectory overlay.
+
+## Canonical Short FX Preset Names
+Use these short preset aliases in prompts or storyboard notes to invoke exact `DemoCraftFX` helpers unambiguously:
+
+| Preset Name | `DemoCraftFX` Helper | Purpose |
+| :--- | :--- | :--- |
+| `lamp-focus` | `lampFocus({boundsNorm, shape, mode, tightness, focusP, ...})` | Auto-sized `circle` / `ellipse` / `rounded-rect` spotlight + animated iris keyed to `bounds_norm`. |
+| `lamp-spotlight` | `lampLightPoolStyle({...})` | Borderless warm-grey lamp pool for light UIs. |
+| `theater-lamp` | `lampTheaterOverlay({...})` | Dark `multiply` theater spotlight + lock-fade glow + blurred SVG beam cone. |
+| `feathered-card-mask` | `featheredCardMaskSvg({...})` | Dual-blur SVG card cutout (`x="0" y="0"` origin) over `bounds_norm`. |
+| `pagecam-zoom` | `applyPageCam(el, {...})` / `pageCamStyles({...})` | Crisp CSS `zoom` 2.5D camera pan/tilt over Retina captures. |
+| `dof` | `dofBandStyle({edge, blurPx, heightPct, opacity})` | Edge `backdrop-filter` optical depth-of-field blur band. |
+| `before-after-scrub` | `beforeAfterClip(p, {overshoot})` | Split-screen before/after `clipPath` wipe + divider position. |
+| `sheen` | `sheenStyle(p, {angleDeg, widthPct, opacity})` | Single-pass diagonal specular card/button gleam. |
+| `reticle-brackets` | `reticleBracketsSvg({boundsNorm, p, color, ...})` | 4-corner snappy targeting brackets for compact icons/controls. |
+| `digit-roll` | `digitRollColumns(from, to, p)` / `digitRollOffset(val, lh)` | Deterministic cascading odometer counter wheels. |
+| `marker-underline` | `markerUnderlineSvg({width, height, p, color, tiltDeg})` | Animated curved hand-drawn marker underline. |
+| `whip-blur` | `whipBrakeOffset(p, {...})` + `speedBlurFilterSvg({...})` | Whip-pan slide with `velocityAt()`-driven 1D directional blur. |
+| `flash-cut` | `flashCutStyle(p, {peak, color})` | Crisp 3–5 frame studio flash transition. |
+| `film-grain` | `grainStyle(t, {fps, stepFrames, opacity})` | 6-seed cached inline SVG stepped film grain. |
+| `soft-shadow` | `softShadow(elevation, {color, opacity})` | 2-layer physical contact + ambient elevation shadow. |
+| `damped-settle` | `dampedSettle(p, {freq, decay, amp})` | Analytic underdamped spring settle curve. |
+| `blur-slide` | `blurSlideStyle(p, {blurPx, yPx})` | Kinetic de-blur + slide-up headline entrance. |
+| `masked-rise` | `maskedRiseStyle(p, {yPct})` | Clean baseline text reveal from an `overflow: hidden` mask. |
+| `lagged-trail` | `lagged(fn, t, delayS)` | Follow-through motion lag for secondary badges and cursors. |

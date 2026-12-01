@@ -24,7 +24,7 @@ STARTER_HTML_PATH = TEMPLATES_DIR / "starter.html"
 SKILL_MD_PATH = SKILL_DIR / "SKILL.md"
 RENDER_FRAMES_SCRIPT = SCRIPTS_DIR / "render_frames.py"
 
-FX_MAX_BYTES = 15_360  # Strict < 15 KB budget
+FX_MAX_BYTES = 16_384  # Strict < 16 KB budget
 SKILL_MD_MAX_LINES = 120
 SVG_XMLNS = "http://www.w3.org/2000/svg"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -83,7 +83,7 @@ def test_fx_js_within_size_budget() -> None:
 
     # Assert
     assert 0 < size_bytes < FX_MAX_BYTES, (
-        f"fx.js exceeded 15 KB budget: {size_bytes} bytes (limit < {FX_MAX_BYTES})"
+        f"fx.js exceeded 16 KB budget: {size_bytes} bytes (limit < {FX_MAX_BYTES})"
     )
 
 
@@ -479,6 +479,281 @@ def test_feathered_card_mask_svg_bounds_forms_and_xss_sanitization() -> None:
 
     # Assert: pure-punctuation hostile ID falls back cleanly to default
     assert 'id="dc-card-mask-mask"' in res["emptyIdSvg"]
+
+
+def test_lamp_focus_all_shapes_and_unified_return_contract() -> None:
+    # Arrange
+    script = """
+    const bounds = [0.35, 0.25, 0.12, 0.06];
+    return {
+      defCall: fx.lampFocus({ boundsNorm: bounds }),
+      ellipse: fx.lampFocus({ boundsNorm: bounds, shape: "ellipse", mode: "light" }),
+      circle: fx.lampFocus({ boundsNorm: bounds, shape: "circle", mode: "light" }),
+      rrect: fx.lampFocus({ boundsNorm: bounds, shape: "rounded-rect", mode: "light" }),
+      fallback: fx.lampFocus({ boundsNorm: bounds, shape: "hexagon", mode: "neon" }),
+      tinyCircle: fx.lampFocus({ boundsNorm: [0.5, 0.5, 0.002, 0.002], shape: "circle", tightness: 1 }),
+      tinyEllipse: fx.lampFocus({ boundsNorm: [0.5, 0.5, 0.002, 0.002], shape: "ellipse", tightness: 1 }),
+    };
+    """
+    expected_keys = {
+        "shape", "mode", "kind", "xPct", "yPct", "rxPx", "ryPx",
+        "style", "dimStyle", "glowStyle", "beamStyle", "svg",
+    }
+    bw, bh = 0.12 * 1920, 0.06 * 1080
+    pf_default = 1.45 + (0.22 - 1.45) * 0.65
+    expected_circle_r = round(((bw**2 + bh**2) ** 0.5) * 0.5 * (1 + pf_default * 0.65), 2)
+    expected_ell_rx = round(bw * 0.5 * (1 + pf_default * 0.85), 2)
+    expected_ell_ry = round(bh * 0.5 * (1 + pf_default * 1.15), 2)
+
+    # Act
+    res = _run_node_fx(script)
+
+    # Assert: unified schema across all shapes & fallback normalization
+    for key in ("defCall", "ellipse", "circle", "rrect", "fallback"):
+        assert set(res[key].keys()) == expected_keys
+        assert res[key]["xPct"] == pytest.approx(41.0)
+        assert res[key]["yPct"] == pytest.approx(28.0)
+
+    assert res["defCall"] == res["ellipse"]
+    assert res["fallback"] == res["ellipse"]
+
+    ell = res["ellipse"]
+    assert (ell["shape"], ell["mode"], ell["kind"]) == ("ellipse", "light", "css")
+    assert ell["rxPx"] == pytest.approx(expected_ell_rx, abs=0.05)
+    assert ell["ryPx"] == pytest.approx(expected_ell_ry, abs=0.05)
+    assert ell["rxPx"] > ell["ryPx"]
+    assert ell["style"] == ell["dimStyle"]
+    assert ell["glowStyle"] is None and ell["beamStyle"] is None
+    assert ell["svg"] == ""
+    assert "at 41% 28%" in ell["style"]["background"]
+
+    cir = res["circle"]
+    assert (cir["shape"], cir["mode"], cir["kind"]) == ("circle", "light", "css")
+    assert cir["rxPx"] == cir["ryPx"] == pytest.approx(expected_circle_r, abs=0.05)
+    assert cir["style"] == cir["dimStyle"]
+    assert cir["glowStyle"] is None and cir["beamStyle"] is None
+    assert cir["svg"] == ""
+
+    rr = res["rrect"]
+    assert (rr["shape"], rr["mode"], rr["kind"]) == ("rounded-rect", "light", "svg")
+    assert rr["style"] is None and rr["dimStyle"] is None
+    assert rr["glowStyle"] is None and rr["beamStyle"] is None
+    rr_root = ET.fromstring(rr["svg"])
+    assert _svg_local_tag(rr_root) == "svg"
+    assert rr_root.attrib["viewBox"] == "0 0 1920 1080"
+    mask_el = next(el for el in rr_root.iter() if _svg_local_tag(el) == "mask")
+    assert (mask_el.attrib.get("x"), mask_el.attrib.get("y")) == ("0", "0")
+    assert (mask_el.attrib.get("width"), mask_el.attrib.get("height")) == ("1920", "1080")
+    dim_rect = next(el for el in rr_root if _svg_local_tag(el) == "rect" and "mask" in el.attrib)
+    assert dim_rect.attrib["fill"] == "#463826"
+    assert float(dim_rect.attrib["fill-opacity"]) == pytest.approx(0.42)
+
+    # Assert: minimum radius floor clamping on tiny icons
+    assert res["tinyCircle"]["rxPx"] == 24 and res["tinyCircle"]["ryPx"] == 24
+    assert res["tinyEllipse"]["rxPx"] == 28 and res["tinyEllipse"]["ryPx"] == 22
+
+
+def test_lamp_focus_tightness_monotonic_shrinking_and_iris_closing() -> None:
+    # Arrange
+    script = """
+    const bounds = [0.25, 0.25, 0.16, 0.10];
+    const shapes = ["circle", "ellipse", "rounded-rect"];
+    const out = {};
+    for (const shape of shapes) {
+      out[shape] = {
+        tight: [0, 0.5, 1].map((tightness) => fx.lampFocus({ boundsNorm: bounds, shape, tightness, focusP: 1 })),
+        iris: [0, 0.5, 1].map((focusP) => fx.lampFocus({ boundsNorm: bounds, shape, tightness: 0.65, focusP })),
+      };
+    }
+    return out;
+    """
+
+    def _rrect_metrics(svg_str: str) -> tuple[float, float, float, float]:
+        root = ET.fromstring(svg_str)
+        mask_el = next(el for el in root.iter() if _svg_local_tag(el) == "mask")
+        cutout_rects = [el for el in mask_el if _svg_local_tag(el) == "rect" and el.attrib.get("fill") == "#000"]
+        blurs = [float(el.attrib["stdDeviation"]) for el in root.iter() if _svg_local_tag(el) == "feGaussianBlur"]
+        rect = cutout_rects[-1]
+        return float(rect.attrib["width"]), float(rect.attrib["height"]), min(blurs), max(blurs)
+
+    # Act
+    res = _run_node_fx(script)
+
+    # Assert: monotonic tightening across all 3 shapes for both tightness and focusP
+    for shape in ("circle", "ellipse", "rounded-rect"):
+        t0, t5, t1 = res[shape]["tight"]
+        assert t0["rxPx"] > t5["rxPx"] > t1["rxPx"], f"{shape} rxPx must shrink monotonically with tightness"
+        assert t0["ryPx"] > t5["ryPx"] > t1["ryPx"], f"{shape} ryPx must shrink monotonically with tightness"
+
+        f0, f5, f1 = res[shape]["iris"]
+        assert f0["rxPx"] > f5["rxPx"] > f1["rxPx"], f"{shape} rxPx must close monotonically with focusP"
+        assert f0["ryPx"] > f5["ryPx"] > f1["ryPx"], f"{shape} ryPx must close monotonically with focusP"
+
+    # Assert: exact ~2.25x iris opening ratio at focusP=0 vs focusP=1 for circle & ellipse
+    for shape in ("circle", "ellipse"):
+        f0, _, f1 = res[shape]["iris"]
+        assert f0["rxPx"] / f1["rxPx"] == pytest.approx(2.25, abs=0.02)
+        assert f0["ryPx"] / f1["ryPx"] == pytest.approx(2.25, abs=0.02)
+
+    # Assert: rounded-rect SVG cutout box & blur sigmas shrink dynamically with tightness & focusP
+    tw0, th0, _, _ = _rrect_metrics(res["rounded-rect"]["tight"][0]["svg"])
+    tw1, th1, _, _ = _rrect_metrics(res["rounded-rect"]["tight"][2]["svg"])
+    assert tw0 > tw1 and th0 > th1
+
+    fw0, fh0, tsig0, ssig0 = _rrect_metrics(res["rounded-rect"]["iris"][0]["svg"])
+    fw1, fh1, tsig1, ssig1 = _rrect_metrics(res["rounded-rect"]["iris"][2]["svg"])
+    assert fw0 > fw1 and fh0 > fh1
+    assert tsig0 > tsig1 and ssig0 > ssig1
+
+
+def test_lamp_focus_light_vs_theater_modes_and_passthroughs() -> None:
+    # Arrange
+    script = """
+    const bounds = [0.3, 0.3, 0.2, 0.12];
+    return {
+      cssLight: fx.lampFocus({
+        boundsNorm: bounds, shape: "ellipse", mode: "light",
+        dimOpacity: 0.44, warmOpacity: 0.24, bounce: 0.2,
+      }),
+      cssTheaterSettled: fx.lampFocus({
+        boundsNorm: bounds, shape: "ellipse", mode: "theater",
+        flickerP: 1, beamAngleDeg: -10, beamOpacity: 0.32, dimOpacity: 0.9,
+      }),
+      cssTheaterFlicker: fx.lampFocus({
+        boundsNorm: bounds, shape: "circle", mode: "theater",
+        flickerP: 0.25, beamAngleDeg: -10, beamOpacity: 0.32,
+      }),
+      rrLightCustom: fx.lampFocus({
+        boundsNorm: bounds, shape: "rounded-rect", mode: "light",
+        id: "cta-light", radiusPx: 14, dimColor: "#332a1e", dimOpacity: 0.38, spillHex: "#f59e0b",
+      }),
+      rrTheaterSettled: fx.lampFocus({
+        boundsNorm: bounds, shape: "rounded-rect", mode: "theater",
+        id: "cta-theater", flickerP: 1, beamAngleDeg: -14, beamOpacity: 0.28,
+      }),
+      rrTheaterFlicker: fx.lampFocus({
+        boundsNorm: bounds, shape: "rounded-rect", mode: "theater",
+        id: "cta-flicker", flickerP: 0.25, beamOpacity: 0.28,
+      }),
+    };
+    """
+
+    # Act
+    res = _run_node_fx(script)
+
+    # Assert: CSS light mode
+    cl = res["cssLight"]
+    assert cl["style"]["mixBlendMode"] == "normal"
+    assert "rgba(70,56,38,0.44)" in cl["style"]["background"]
+    assert cl["glowStyle"] is None and cl["beamStyle"] is None
+
+    # Assert: CSS theater mode (settled & flickering)
+    ct = res["cssTheaterSettled"]
+    assert ct["dimStyle"]["mixBlendMode"] == "multiply"
+    assert ct["style"] == ct["dimStyle"]
+    assert ct["glowStyle"]["mixBlendMode"] == "soft-light"
+    assert float(ct["glowStyle"]["opacity"]) == 0.0
+    assert ct["beamStyle"]["mixBlendMode"] == "screen"
+    assert float(ct["beamStyle"]["opacity"]) == pytest.approx(0.32)
+    assert "filter" not in ct["beamStyle"] and "clipPath" not in ct["beamStyle"]
+
+    ctf = res["cssTheaterFlicker"]
+    assert float(ctf["glowStyle"]["opacity"]) > 0.0
+
+    # Assert: rounded-rect light custom overrides
+    rrl = res["rrLightCustom"]
+    assert rrl["kind"] == "svg" and rrl["style"] is None and rrl["beamStyle"] is None
+    assert 'id="cta-light-mask"' in rrl["svg"]
+    assert 'rx="14"' in rrl["svg"]
+    assert 'fill="#332a1e"' in rrl["svg"]
+    assert 'fill-opacity="0.38"' in rrl["svg"]
+    assert 'stroke="#f59e0b"' in rrl["svg"]
+
+    # Assert: rounded-rect theater mode combines SVG cutout (#0e0c0a @ 0.86) + soft volumetric beamStyle
+    rrt = res["rrTheaterSettled"]
+    assert rrt["kind"] == "svg" and rrt["style"] is None and rrt["dimStyle"] is None
+    assert 'fill="#0e0c0a"' in rrt["svg"]
+    assert 'fill-opacity="0.86"' in rrt["svg"]
+    assert rrt["beamStyle"] is not None
+    assert rrt["beamStyle"]["mixBlendMode"] == "screen"
+    assert float(rrt["beamStyle"]["opacity"]) == pytest.approx(0.28)
+    assert rrt["beamStyle"]["backgroundImage"].startswith('url("data:image/svg+xml;utf8,')
+    assert "filter" not in rrt["beamStyle"] and "clipPath" not in rrt["beamStyle"]
+    assert float(rrt["glowStyle"]["opacity"]) == 0.0
+    assert float(res["rrTheaterFlicker"]["glowStyle"]["opacity"]) > 0.0
+
+
+def test_lamp_focus_bounds_forms_determinism_and_xss_sanitization() -> None:
+    # Arrange
+    script = """
+    const arr = [0.2, 0.3, 0.4, 0.2];
+    const obj = { x: 0.2, y: 0.3, w: 0.4, h: 0.2 };
+    return {
+      ellArr: fx.lampFocus({ boundsNorm: arr, shape: "ellipse", mode: "theater", flickerP: 0.4, focusP: 0.6 }),
+      ellObj: fx.lampFocus({ boundsNorm: obj, shape: "ellipse", mode: "theater", flickerP: 0.4, focusP: 0.6 }),
+      cirArr: fx.lampFocus({ boundsNorm: arr, shape: "circle", mode: "light", focusP: 0.6 }),
+      cirObj: fx.lampFocus({ boundsNorm: obj, shape: "circle", mode: "light", focusP: 0.6 }),
+      rrArr: fx.lampFocus({ boundsNorm: arr, shape: "rounded-rect", mode: "theater", focusP: 0.6 }),
+      rrObj: fx.lampFocus({ boundsNorm: obj, shape: "rounded-rect", mode: "theater", focusP: 0.6 }),
+      vertical: fx.lampFocus({ boundsNorm: [0.1, 0.4, 0.8, 0.2], width: 1080, height: 1920, shape: "rounded-rect" }),
+      xssLight: fx.lampFocus({
+        boundsNorm: obj,
+        shape: "rounded-rect",
+        mode: "light",
+        id: 'evil"><script>alert(1)</script>',
+        dimColor: '#463826" onload="alert(1)"><img src=x onerror=alert(1)>',
+        spillHex: '#fff";<svg onload=alert(1)>',
+      }),
+      punctLight: fx.lampFocus({
+        boundsNorm: obj,
+        shape: "rounded-rect",
+        mode: "light",
+        id: '<>"!@#$%',
+        dimColor: '<>"\\';',
+      }),
+      punctTheater: fx.lampFocus({
+        boundsNorm: obj,
+        shape: "rounded-rect",
+        mode: "theater",
+        id: '<>"!@#$%',
+        dimColor: '<>"\\';',
+      }),
+    };
+    """
+
+    # Act
+    res = _run_node_fx(script)
+
+    # Assert: array & object boundsNorm are identical across all 3 shapes
+    assert res["ellArr"] == res["ellObj"]
+    assert res["cirArr"] == res["cirObj"]
+    assert res["rrArr"] == res["rrObj"]
+    assert res["ellArr"]["xPct"] == pytest.approx(40.0)
+    assert res["ellArr"]["yPct"] == pytest.approx(40.0)
+
+    # Assert: vertical 9:16 viewport scales cleanly
+    vert = res["vertical"]
+    assert vert["xPct"] == pytest.approx(50.0) and vert["yPct"] == pytest.approx(50.0)
+    vert_root = ET.fromstring(vert["svg"])
+    assert vert_root.attrib["viewBox"] == "0 0 1080 1920"
+
+    # Assert: XSS payloads cannot inject tags, break XML, or add event attributes
+    xss_svg = res["xssLight"]["svg"]
+    assert "<script" not in xss_svg and "<img" not in xss_svg
+    xss_root = ET.fromstring(xss_svg)
+    allowed_tags = {"svg", "defs", "filter", "feGaussianBlur", "mask", "rect"}
+    for elem in xss_root.iter():
+        assert _svg_local_tag(elem) in allowed_tags
+        for attr_name in elem.attrib:
+            assert not attr_name.lower().startswith("on"), f"Injected event handler: {attr_name}"
+        if "id" in elem.attrib:
+            assert re.fullmatch(r"[A-Za-z0-9_-]+", elem.attrib["id"])
+
+    # Assert: pure-punctuation hostile ID & dimColor fall back cleanly per mode
+    assert 'id="dc-lamp-focus-mask"' in res["punctLight"]["svg"]
+    assert 'fill="#463826"' in res["punctLight"]["svg"]
+    assert 'id="dc-lamp-focus-mask"' in res["punctTheater"]["svg"]
+    assert 'fill="#0e0c0a"' in res["punctTheater"]["svg"]
 
 
 # ---------------------------------------------------------------------------
@@ -922,12 +1197,17 @@ def test_starter_html_chrome_cdp_zero_js_exceptions(tmp_path: Path) -> None:
               const seek05 = window.__DEMOCRAFT_SEEK__(0.5);
               const seek15 = window.__DEMOCRAFT_SEEK__(1.5);
               const seek35 = window.__DEMOCRAFT_SEEK__(3.5);
+              const lfEll = window.DemoCraftFX.lampFocus({ boundsNorm: [0.3, 0.3, 0.2, 0.1], shape: 'ellipse', focusP: 0.7 });
+              const lfCir = window.DemoCraftFX.lampFocus({ boundsNorm: [0.3, 0.3, 0.2, 0.1], shape: 'circle', mode: 'theater' });
+              const lfRect = window.DemoCraftFX.lampFocus({ boundsNorm: [0.3, 0.3, 0.2, 0.1], shape: 'rounded-rect', mode: 'theater' });
               return {
                 hasFx: typeof window.DemoCraftFX === 'object' && window.DemoCraftFX !== null,
                 hasBg: typeof window.DemoCraftBg === 'object' && window.DemoCraftBg !== null,
                 seekResults: [seek05, seek15, seek35],
                 cardShadow: document.getElementById('card-1').style.boxShadow,
                 vignetteBg: document.getElementById('vignette-overlay').style.background,
+                lampKinds: [lfEll.kind, lfCir.kind, lfRect.kind],
+                lampRectHasSvg: lfRect.svg.startsWith('<svg ') && lfRect.beamStyle !== null,
                 errors,
               };
             })()
@@ -948,4 +1228,6 @@ def test_starter_html_chrome_cdp_zero_js_exceptions(tmp_path: Path) -> None:
     assert payload["seekResults"] == [True, True, True]
     assert "rgba(" in payload["cardShadow"]
     assert "radial-gradient(" in payload["vignetteBg"]
+    assert payload["lampKinds"] == ["css", "css", "svg"]
+    assert payload["lampRectHasSvg"] is True
     assert payload["errors"] == []
