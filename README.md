@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  An open <code>SKILL.md</code> skill for <strong>Claude Code, Google Antigravity, OpenAI Codex, Cursor, and OpenCode</strong> that lets your AI agent open your live web app, navigate autonomously (clicks, tabs, modals, smooth scroll, drag-and-drop), capture 2× Retina screenshots &amp; live screen recordings, generate AI voiceover + auto-ducked music + SFX, animate in 3D, and export ready-to-post MP4 ads, product demos, and tutorials (clean or subtitled) — with <strong>zero <code>npx</code>, zero <code>node_modules</code>, and zero global installs</strong>.
+  An open <code>SKILL.md</code> skill for <strong>Claude Code, Google Antigravity, OpenAI Codex, Cursor, and OpenCode</strong> — far beyond silent screen recording. Your AI agent opens your live web app, navigates autonomously (clicks, tabs, modals, smooth scroll, drag-and-drop), adds <strong>customizable AI voiceovers, auto-ducked background music &amp; CC0 SFX</strong>, gives you <strong>editable scene &amp; timing control</strong> in <code>storyboard.json</code> + HTML/CSS 3D, and exports ready-to-post MP4 ads, product demos, and tutorials (clean or subtitled) — with <strong>zero <code>npx</code>, zero <code>node_modules</code>, and zero global installs</strong>.
 </p>
 
 <p align="center">
@@ -23,6 +23,19 @@
 <p align="center">
   <img src="assets/brand/democraft-preview.gif" alt="DemoCraft — AI Agent Skill for autonomous web app ads, product demos, and tutorials" width="100%" />
 </p>
+
+---
+
+## What’s Included (Not Just a Silent Screen Recorder)
+
+| Capability | What DemoCraft Gives You |
+| :--- | :--- |
+| ✅ **Autonomous Web App Capture** | Chrome CDP clicks, tabs, modals, smooth scroll (`record_scroll`), live drag-and-drop (`record_drag`), and 2× Retina screenshots |
+| ✅ **Customizable AI Voiceover** | Google Gemini, OpenAI, custom ElevenLabs voices *(with free-tier fallback)*, `$0` offline Kokoro, BYO audio *(or optional silent `--voice none`)* |
+| ✅ **Background Music & Sound Effects** | 4 built-in royalty-free moods (or BYO track) with automatic FFmpeg sidechain auto-ducking + 100% CC0 SFX & inline procedural synths (`synth:<preset>`) |
+| ✅ **Editable Scenes & Timing Control** | Adjust scene order, cut durations, `freeze_s` teaching pauses, spotlights, and 5 3D Canvas backgrounds in `storyboard.json` + deterministic HTML (`window.__DEMOCRAFT_SEEK__(t)`) without re-recording your app |
+| ✅ **Clean or Subtitled Export** | Multi-language Caption Bar + `.srt` sidecars, or completely clean subtitle-free MP4 (omit `--captions`), plus baked Frame-0 `poster.jpg` |
+| ✅ **Zero Bloat & Clean Disk** | Python 3.10+ stdlib, zero `npx`, zero Playwright, automatic cleanup (`--clean-work keep-editable`) |
 
 ---
 
@@ -60,17 +73,16 @@ DemoCraft always probes your environment first, runs a short preflight interview
 
 ## Why DemoCraft?
 
-- **Zero Bloat, Clean Disk Footprint:** Core pipeline runs on **Python 3.10+ stdlib** (~720 KB for scripts and bundled CC0 SFX) with zero `npx`, zero `node_modules`, and zero global installs. Uses your existing Chromium browser (`Chrome`, `Brave`, `Edge`, or `Chromium`), encodes via `ffmpeg` / `uv` / `docker`, and automatically prunes raw frames and derived WAVs (`--clean-work keep-editable` keeps a compact ~5–8 MB editable workspace; `--clean-work all` removes `work/` completely).
 - **Two Editorial Modes:**
   - **`promo`** (`15–35s` target, `45s` soft cap + `5s` grace): crisp commercial ads & feature spotlights.
   - **`tutorial`** (`45–120s` target, `150s` soft cap + `10s` grace): calm step-by-step walkthroughs with optional `freeze_s` teaching pauses.
-- **Hybrid Live Web Capture (Chrome CDP):** Declarative `flow.json` captures 2× Retina step screenshots with scene-matched highlight colors (zero rainbow clashes), smooth real scroll sequences (`record_scroll`), and selective live drag-and-drop recordings (`record_drag`) for Kanban boards, tactical boards, canvas editors, and sliders — all inside a disposable ephemeral Chrome profile.
-- **3-Layer Audio & Multi-Provider Voiceover:**
-  - **Music Beds:** 4 built-in royalty-free procedural moods (`ambient-calm`, `harmonic-simple`, `modern-clean`, `tech-spectacular`) synthesized ephemerally on demand + BYO track support (`--music`).
-  - **SFX:** Curated **100% CC0 Public Domain** UI/impact/typing library (zero attribution required) + inline synthesized effects (`synth:<preset>`).
-  - **Pluggable Voiceover:** **Google Gemini**, **OpenAI**, **ElevenLabs** *(with automatic free-tier fallback)*, **`$0` offline Kokoro**, **BYO narration**, or **captions-only** — with automatic FFmpeg sidechain music ducking under speech.
-- **5 Selectable 3D Canvas Backgrounds:** `wireframe-wave`, `floating-polyhedra`, `orbital-rings`, `depth-grid-particles`, `soft-aurora-mesh`, or `none`.
-- **Clean or Subtitled Social-Ready Export:** `landscape` (`1920×1080`), `vertical` (`1080×1920` with Reels/TikTok/Shorts safe-zone QA), or `square` (`1080×1080`) MP4, baked **Frame-0 poster (`poster.jpg`)**, optional multi-language **Caption Bar** (omit `--captions` for clean video) + `.srt` sidecars, and grounded **`share-copy.txt`**.
+- **Editable Choreography Without Re-Recording:** Scene order, cut durations, `freeze_s` pauses, spotlights, and overlays live in minimal `storyboard.json` + deterministic HTML (`window.__DEMOCRAFT_SEEK__(t)`). Re-time or restyle scenes directly without re-capturing your app.
+- **Hybrid Live Web Capture (Chrome CDP):** Declarative `flow.json` runs inside a disposable ephemeral Chrome profile for 2× Retina screenshots with scene-matched highlight colors (zero rainbow clashes), smooth real scroll (`record_scroll`), and selective live drag-and-drop (`record_drag`) for Kanban boards, tactical boards, canvas editors, and sliders.
+- **Built-In Audio & 3D Presets:**
+  - **4 Music Moods** (`ambient-calm`, `harmonic-simple`, `modern-clean`, `tech-spectacular`) synthesized ephemerally on demand, or any BYO track (`--music`), auto-ducked via FFmpeg sidechain compression.
+  - **100% CC0 SFX Library** (zero attribution required) + inline procedural effects (`synth:<preset>`).
+  - **5 3D Canvas Backgrounds:** `wireframe-wave`, `floating-polyhedra`, `orbital-rings`, `depth-grid-particles`, `soft-aurora-mesh`, or `none`.
+- **Social-Ready Formats & Clean Disk Footprint:** Exports `landscape` (`1920×1080`), `vertical` (`1080×1920` with Reels/TikTok/Shorts safe-zone QA), or `square` (`1080×1080`) MP4 + baked Frame-0 `poster.jpg` + `.srt` + `share-copy.txt`. Core scripts + CC0 SFX total ~720 KB on Python 3.10+ stdlib; `--clean-work keep-editable` trims intermediates to ~5–8 MB (`--clean-work all` removes `work/` completely).
 
 ---
 
@@ -159,7 +171,7 @@ If you want expressive cloud voiceover, DemoCraft supports:
 | **OpenAI** | `OPENAI_API_KEY` | Expressive tone directives (`gpt-4o-mini-tts`), pure stdlib REST |
 | **ElevenLabs** | `ELEVENLABS_API_KEY` *(+ optional `ELEVENLABS_VOICE_ID`)* | Studio & custom voices (`eleven_multilingual_v2`); auto-falls back to a free-tier premade voice if a library voice requires a paid plan |
 | **Kokoro (Offline)** | *(none — `$0`)* | Automatic local offline fallback (`kokoro-onnx`) |
-| **BYO / Mute** | *(none — `$0`)* | Bring your own audio (`--voice-file`) or render captions-only |
+| **BYO / Mute** | *(none — `$0`)* | Bring your own audio (`--voice-file`) or render silent/captions-only (`--voice none`) |
 
 *(Note: Anthropic / Claude does not provide a native voice TTS API; Claude Code users can pair DemoCraft with Gemini, OpenAI, ElevenLabs, free offline Kokoro, or BYO audio.)*
 
