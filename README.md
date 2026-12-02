@@ -34,6 +34,7 @@
 | ✅ **Customizable AI Voiceover** | Google Gemini, OpenAI, custom ElevenLabs voices *(with free-tier fallback)*, `$0` offline Kokoro, BYO audio *(or optional silent `--voice none`)* |
 | ✅ **Background Music & Sound Effects** | 4 built-in royalty-free moods (or BYO track) with automatic FFmpeg sidechain auto-ducking + 100% CC0 SFX & inline procedural synths (`synth:<preset>`) |
 | ✅ **Editable Scenes & Timing Control** | Adjust scene order, cut durations, `freeze_s` teaching pauses, spotlights, and 5 3D Canvas backgrounds in `storyboard.json` + deterministic HTML (`window.__DEMOCRAFT_SEEK__(t)`) without re-recording your app |
+| ✅ **Studio Visual FX & Lighting** | `< 16 KB` zero-dependency pure CSS/SVG `fx.js` toolkit: auto-sized `lamp-focus` spotlights (`circle`/`ellipse`/`rounded-rect`), `pagecam-zoom` anti-blur + `dof`, `before-after-scrub`, `sheen`, `reticle-brackets`, `digit-roll`, `marker-underline`, `whip-blur`, `flash-cut`, and `film-grain` |
 | ✅ **Clean or Subtitled Export** | Multi-language Caption Bar + `.srt` sidecars, or completely clean subtitle-free MP4 (omit `--captions`), plus baked Frame-0 `poster.jpg` |
 | ✅ **Zero Bloat & Clean Disk** | Python 3.10+ stdlib, zero `npx`, zero Playwright, automatic cleanup (`--clean-work keep-editable`) |
 
@@ -68,6 +69,43 @@ Once installed, prompt your AI agent in plain English (or invoke `/democraft`):
   > *"Generate a 20-second square 1:1 mute-friendly launch teaser from this repo with on-screen captions, `soft-aurora-mesh` 3D backdrop, and `harmonic-simple` music — no API keys needed."*
 
 DemoCraft always probes your environment first, runs a short preflight interview for any unspecified preferences (format, voice provider, 3D backdrop, music mood, output folder), and keeps your API keys out of chat.
+
+---
+
+## Visual FX Studio (Promptable Effects — `< 16 KB`, Zero Bloat)
+
+DemoCraft includes a deterministic **`< 16 KB` pure CSS/SVG FX toolkit** (`assets/templates/fx.js`, zero external libraries) built for crisp UI demos. Every effect is a pure function of frame time `t` (zero drift during headless rendering) and can be requested per screen directly in your prompt or `storyboard.json` using short canonical preset names.
+
+<p align="center">
+  <img src="assets/brand/fx-studio-showcase.png" alt="DemoCraft Visual FX Studio — lamp-focus, theater-lamp, feathered-card-mask, before-after-scrub, pagecam-zoom, sheen, reticle-brackets, marker-underline, and digit-roll" width="100%" />
+</p>
+
+| Category | Promptable Preset | Effect |
+| :--- | :--- | :--- |
+| **Spotlight & Focus** | `lamp-focus` | Auto-sized spotlight (`circle` \| `ellipse` \| `rounded-rect`, `light` \| `theater`) with iris tightening *(default)* |
+| | `lamp-spotlight` | Manual-radius borderless warm-grey lamp pool for airy light UIs |
+| | `theater-lamp` | Dark-room `multiply` spotlight + tungsten `soft-light` lock glow + soft beam cone |
+| | `feathered-card-mask` | Dual-blur SVG feathered cutout for multi-control panels and cards |
+| | `reticle-brackets` | Snappy 4-corner targeting brackets for compact toolbar icons and micro-controls |
+| **Camera & Depth** | `pagecam-zoom` | Razor-sharp CSS `zoom` 2.5D pan/tilt on Retina captures *(zero `scale()` blur)* |
+| | `dof` | Optical edge `backdrop-filter` depth-of-field blur band (`top`/`bottom`/`left`/`right`) |
+| | `before-after-scrub` | Split-screen before/after clip wipe with synced divider offset |
+| **Surface & Physics** | `sheen` | Single-pass diagonal specular gleam across hero cards or CTA buttons |
+| | `soft-shadow` | Physical 2-layer contact + ambient drop shadow for elevated frames and cards |
+| | `film-grain` | Subtle stepped 6-seed SVG `feTurbulence` studio film texture |
+| | `damped-settle` | Analytic underdamped spring curve (`0 → overshoot → 1`) with exact lock |
+| | `lagged-trail` | Deterministic follow-through motion delay for secondary badges, tooltips, and cursors |
+| **Typography & Transitions** | `digit-roll` | Cascading deterministic odometer counters for metrics and KPIs |
+| | `marker-underline` | Hand-drawn curved marker underline animating across key headline words |
+| | `blur-slide` | Kinetic headline entrance combining de-blur, opacity ramp, and vertical glide |
+| | `masked-rise` | Clean baseline text reveal rising from an `overflow: hidden` clip line |
+| | `whip-blur` | High-velocity whip-pan slide paired with velocity-driven 1D directional blur |
+| | `flash-cut` | Crisp 3–5 frame studio flash cut between major scene chapters |
+
+**Direct specific FX per screen in plain English:**
+> *"Create a 30-second landscape product demo for my app at `http://127.0.0.1:3000`. Use a tight `lamp-focus` (`ellipse`) on the 'Create Project' button, `feathered-card-mask` + `pagecam-zoom` on the analytics board, `before-after-scrub` to compare Admin vs Client views, `digit-roll` on the KPI summary, and `marker-underline` on the closing tagline."*
+
+*(See [`references/composition-contract.md`](./references/composition-contract.md) for the complete `window.DemoCraftFX` API.)*
 
 ---
 
